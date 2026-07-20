@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📝 امتحان الموجات الميكانيكية (1-2)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+        body.en-mode { font-family: 'Inter', sans-serif; }
+        .correct { background-color: #dcfce7 !important; border-color: #16a34a !important; }
+        .incorrect { background-color: #fee2e2 !important; border-color: #dc2626 !important; }
+        .formula { font-family: 'Times New Roman', serif; direction: ltr; display: inline-block; font-style: italic; }
+        .timer-warning { color: #dc2626 !important; animation: pulse 1s infinite; }
+        @keyframes pulse { 50% { opacity: 0.7; } }
+        @media print { 
+            .no-print { display: none !important; } 
+            body { background: white; color: black; }
+            .answer-box { display: block !important; color: #166534 !important; }
+            #results-panel { display: block !important; box-shadow: none; border: 2px solid #000; }
+        }
+        .success-badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-weight: bold; font-size: 0.875rem; }
+        .grade-excellent { background: #dcfce7; color: #166534; }
+        .grade-good { background: #fef3c7; color: #92400e; }
+        .grade-pass { background: #dbeafe; color: #1e40af; }
+        .grade-fail { background: #fee2e2; color: #991b1b; }
+        .lang-switch {
+            position: fixed; top: 16px; left: 16px; z-index: 100;
+            background: white; padding: 6px; border-radius: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15); display: flex; gap: 4px;
+            border: 2px solid #8b5cf6;
+        }
+        [dir="ltr"] .lang-switch { left: auto; right: 16px; }
+        .lang-btn {
+            padding: 6px 14px; border-radius: 20px; cursor: pointer; font-weight: bold;
+            transition: all 0.3s; border: none; font-size: 0.875rem;
+            background: transparent; color: #6b7280;
+        }
+        .lang-btn.active { background: #8b5cf6; color: white; box-shadow: 0 2px 6px rgba(139,92,246,0.4); }
+        .lang-btn:hover:not(.active) { background: #f5f3ff; color: #8b5cf6; }
+        .shuffle-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #f59e0b, #ef4444);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 p-4 md:p-8 min-h-screen">
+
+    <div class="lang-switch no-print">
+        <button type="button" class="lang-btn active" onclick="setLanguage('ar')" id="btn-ar">عربي</button>
+        <button type="button" class="lang-btn" onclick="setLanguage('en')" id="btn-en">EN</button>
+    </div>
+
+    <div id="timer-container" class="max-w-4xl mx-auto mb-4 text-center no-print">
+        <div class="bg-white p-4 rounded-xl shadow-md inline-block border-2 border-purple-100">
+            <span class="text-gray-600 ml-2" data-ar="⏱️ الوقت المتبقي:" data-en="⏱️ Time Remaining:">⏱️ الوقت المتبقي:</span>
+            <span id="timer" class="text-2xl font-bold text-purple-600 font-mono">60:00</span>
+            <span class="shuffle-badge" data-ar="🔀 أسئلة عشوائية" data-en="🔀 Random Questions">🔀 أسئلة عشوائية</span>
+        </div>
+    </div>
+
+    <div class="max-w-4xl mx-auto mb-6 flex flex-wrap gap-3 justify-center no-print">
+        <button type="button" onclick="toggleAnswers()" class="bg-purple-600 hover:bg-purple-700 text-white px-5 py-2 rounded-lg font-medium transition shadow cursor-pointer" data-ar="👁️ إظهار / إخفاء الإجابات" data-en="👁️ Show / Hide Answers">👁️ إظهار / إخفاء الإجابات</button>
+        <button type="button" onclick="window.print()" class="bg-gray-800 hover:bg-gray-900 text-white px-5 py-2 rounded-lg font-medium transition shadow cursor-pointer" data-ar="🖨️ طباعة / PDF" data-en="🖨️ Print / PDF">🖨️ طباعة / PDF</button>
+        <button type="button" onclick="reshuffleExam()" class="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-5 py-2 rounded-lg font-medium transition shadow cursor-pointer" data-ar="🔀 إعادة خلط الأسئلة" data-en="🔀 Reshuffle Questions">🔀 إعادة خلط الأسئلة</button>
+    </div>
+
+    <header class="max-w-4xl mx-auto bg-white p-6 rounded-xl shadow-md mb-8 border-r-4 border-purple-600">
+        <div class="text-center">
+            <h1 class="text-2xl md:text-3xl font-bold text-gray-900 mb-2" data-ar="📝 امتحان الموجات الميكانيكية (1-2)" data-en="📝 Mechanical Waves Exam (1-2)">📝 امتحان الموجات الميكانيكية (1-2)</h1>
+            <h2 class="text-lg text-purple-600 font-semibold" data-ar="Mechanical Waves" data-en="Mechanical Waves">Mechanical Waves</h2>
+            <p class="text-sm text-gray-600 mt-2" data-ar="امتحان شامل لأنواع الموجات، خصائصها، القوانين الرياضية، والتطبيقات الحسابية" data-en="Comprehensive exam on wave types, properties, mathematical formulas, and calculation applications">امتحان شامل لأنواع الموجات، خصائصها، القوانين الرياضية، والتطبيقات الحسابية</p>
+            <p class="text-xs text-purple-600 mt-2 font-semibold" data-ar="⚠️ ملاحظة: يتم خلط ترتيب الأسئلة والخيارات تلقائياً مع كل تحديث للصفحة" data-en="⚠️ Note: Questions and options are randomly shuffled on every page refresh">⚠️ ملاحظة: يتم خلط ترتيب الأسئلة والخيارات تلقائياً مع كل تحديث للصفحة</p>
+        </div>
+        <div class="mt-4 flex flex-wrap justify-center gap-4 text-sm text-gray-600">
+            <span><span data-ar="📅 التاريخ:" data-en="📅 Date:">📅 التاريخ:</span> <input type="date" id="examDate" class="border-b border-gray-400 bg-transparent w-32 text-center"></span>
+            <span><span data-ar="👤 الاسم:" data-en="👤 Name:">👤 الاسم:</span> <input type="text" id="studentName" class="border-b border-gray-400 bg-transparent w-32 text-center" placeholder="Enter name" required></span>
+            <span><span data-ar="🏫 الشعبة:" data-en="🏫 Class:">🏫 الشعبة:</span> <input type="text" id="studentClass" class="border-b border-gray-400 bg-transparent w-28 text-center" placeholder="Class"></span>
+            <span><span data-ar="⏱️ المدة: 60 دقيقة" data-en="⏱️ Duration: 60 min">⏱️ المدة: 60 دقيقة</span></span>
+            <span><span data-ar="📊 المجموع: 50 درجة" data-en="📊 Total: 50 pts">📊 المجموع: 50 درجة</span></span>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto space-y-8" id="exam-content"></main>
+
+    <div class="text-center no-print pb-8 mt-8">
+        <button type="button" onclick="gradeExam()" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-lg px-10 py-4 rounded-xl font-bold shadow-xl transition transform hover:scale-105 cursor-pointer" data-ar="📝 تسليم وتصحيح الامتحان" data-en="📝 Submit & Grade Exam">📝 تسليم وتصحيح الامتحان</button>
+    </div>
+
+    <div id="results-panel" class="max-w-4xl mx-auto mt-8 bg-white p-8 rounded-2xl shadow-2xl border-t-4 border-emerald-500 hidden no-print">
+        <h2 class="text-3xl font-bold text-gray-900 mb-6 text-center" data-ar="📊 نتائج الامتحان" data-en="📊 Exam Results">📊 نتائج الامتحان</h2>
+        <div class="grid md:grid-cols-3 gap-4 mb-6">
+            <div class="bg-blue-50 p-4 rounded-xl text-center"><p data-ar="اسم الطالب" data-en="Student Name">اسم الطالب</p><p id="res-name" class="font-bold text-xl text-purple-700">-</p></div>
+            <div class="bg-purple-50 p-4 rounded-xl text-center"><p data-ar="التاريخ" data-en="Date">التاريخ</p><p id="res-date" class="font-bold text-xl text-purple-700">-</p></div>
+            <div class="bg-emerald-50 p-4 rounded-xl text-center"><p data-ar="المجموع" data-en="Score">المجموع</p><p id="res-total" class="font-bold text-3xl text-emerald-600">0 / 50</p></div>
+        </div>
+        <div class="text-center mb-6">
+            <span id="success-badge" class="success-badge grade-excellent">-</span>
+            <p id="success-percent" class="text-4xl font-bold text-emerald-600 mt-2">100%</p>
+            <p class="text-sm text-gray-500" data-ar="نسبة النجاح" data-en="Success Rate">نسبة النجاح</p>
+        </div>
+        <div class="bg-gray-50 p-6 rounded-xl mb-6">
+            <h3 class="font-bold text-lg mb-4 text-gray-800" data-ar="📈 تفصيل الأداء حسب القسم:" data-en="📈 Performance Breakdown:">📈 تفصيل الأداء حسب القسم:</h3>
+            <div class="space-y-3">
+                <div class="flex justify-between items-center"><span class="text-gray-700" data-ar="المفاهيم الأساسية وأنواع الموجات" data-en="Basic Concepts & Wave Types">المفاهيم الأساسية وأنواع الموجات</span><span id="sec1-score" class="font-bold text-purple-600">0/10</span></div>
+                <div class="flex justify-between items-center"><span class="text-gray-700" data-ar="خصائص الموجات" data-en="Wave Properties">خصائص الموجات</span><span id="sec2-score" class="font-bold text-purple-600">0/10</span></div>
+                <div class="flex justify-between items-center"><span class="text-gray-700" data-ar="الدورة والتردد" data-en="Period & Frequency">الدورة والتردد</span><span id="sec3-score" class="font-bold text-purple-600">0/10</span></div>
+                <div class="flex justify-between items-center"><span class="text-gray-700" data-ar="سرعة الموجة والقوانين" data-en="Wave Speed & Formulas">سرعة الموجة والقوانين</span><span id="sec4-score" class="font-bold text-purple-600">0/10</span></div>
+                <div class="flex justify-between items-center"><span class="text-gray-700" data-ar="مسائل وتطبيقات حسابية" data-en="Calculation Problems & Applications">مسائل وتطبيقات حسابية</span><span id="sec5-score" class="font-bold text-purple-600">0/10</span></div>
+            </div>
+        </div>
+        <div class="text-center mb-6">
+            <button type="button" id="sendEmailBtn" onclick="sendResultsToEmail()" class="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white text-lg px-8 py-3 rounded-xl font-bold shadow-xl transition transform hover:scale-105 cursor-pointer" data-ar="📧 إرسال النتائج للمعلم" data-en="📧 Send Results to Teacher">📧 إرسال النتائج للمعلم</button>
+            <p id="emailStatus" class="text-sm mt-2 text-center font-medium"></p>
+        </div>
+        <div class="flex gap-3 justify-center">
+            <button type="button" onclick="window.print()" class="bg-gray-700 text-white px-6 py-3 rounded-lg font-semibold" data-ar="🖨️ طباعة النتائج" data-en="🖨️ Print Results">🖨️ طباعة النتائج</button>
+        </div>
+    </div>
+
+    <footer class="max-w-4xl mx-auto mt-10 mb-8 text-center text-gray-500 text-sm no-print">
+        © <span data-ar="Mechanical Waves (1-2)" data-en="Mechanical Waves (1-2)">Mechanical Waves (1-2)</span> | Mr. Mohammed Hesham
+    </footer>
+
+<script>
+const PUBLIC_KEY = "Rb3Lq8tXaFmc5YHUH";
+const SERVICE_ID = "service_w15m64i";
+const TEMPLATE_ID = "template_5b0u2tq";
+const TARGET_EMAIL = "mohammedhesham872@gmail.com";
+emailjs.init(PUBLIC_KEY);
+
+const originalExamData = {
+    sections: [
+        {
+            id: 'sec1',
+            title: { ar: '🔹 الجزء الأول: المفاهيم الأساسية وأنواع الموجات', en: '🔹 Part 1: Basic Concepts & Wave Types' },
+            questions: [
+                { q: { ar: 'ما تعريف الموجات الميكانيكية؟', en: 'What is the definition of mechanical waves?' }, options: [ { ar: 'موجات تحتاج إلى وسط مادي لانتقالها', en: 'Waves that require a medium to propagate' }, { ar: 'موجات تنتقل في الفراغ', en: 'Waves that propagate in vacuum' }, { ar: 'موجات كهرومغناطيسية', en: 'Electromagnetic waves' }, { ar: 'موجات ضوئية فقط', en: 'Light waves only' } ], correct: 0, answer: { ar: 'الموجات الميكانيكية تحتاج إلى وسط مادي لانتقالها', en: 'Mechanical waves require a medium to propagate' } },
+                { q: { ar: 'ما نوع الموجة التي تهتز فيها جزيئات الوسط بشكل عمودي على اتجاه انتشار الموجة؟', en: 'What type of wave has particles vibrating perpendicular to the direction of wave propagation?' }, options: [ { ar: 'الموجة المستعرضة (Transverse Wave)', en: 'Transverse Wave' }, { ar: 'الموجة الطولية (Longitudinal Wave)', en: 'Longitudinal Wave' }, { ar: 'موجة السطح (Surface Wave)', en: 'Surface Wave' }, { ar: 'الموجة الكهرومغناطيسية', en: 'Electromagnetic Wave' } ], correct: 0, answer: { ar: 'في الموجة المستعرضة، تهتز الجزيئات بشكل عمودي على اتجاه الانتشار', en: 'In transverse waves, particles vibrate perpendicular to the direction of propagation' } },
+                { q: { ar: 'ما نوع الموجة التي تهتز فيها جزيئات الوسط بشكل موازٍ لاتجاه انتشار الموجة؟', en: 'What type of wave has particles vibrating parallel to the direction of wave propagation?' }, options: [ { ar: 'الموجة الطولية (Longitudinal Wave)', en: 'Longitudinal Wave' }, { ar: 'الموجة المستعرضة', en: 'Transverse Wave' }, { ar: 'موجة السطح', en: 'Surface Wave' }, { ar: 'الموجة الضوئية', en: 'Light Wave' } ], correct: 0, answer: { ar: 'في الموجة الطولية، تهتز الجزيئات بشكل موازٍ لاتجاه الانتشار', en: 'In longitudinal waves, particles vibrate parallel to the direction of propagation' } },
+                { q: { ar: 'ما نوع الموجة التي تجمع بين الحركتين المستعرضة والطولية؟', en: 'What type of wave combines both transverse and longitudinal motions?' }, options: [ { ar: 'موجة السطح (Surface Wave)', en: 'Surface Wave' }, { ar: 'الموجة المستعرضة', en: 'Transverse Wave' }, { ar: 'الموجة الطولية', en: 'Longitudinal Wave' }, { ar: 'الموجة الكهرومغناطيسية', en: 'Electromagnetic Wave' } ], correct: 0, answer: { ar: 'موجة السطح تجمع بين الحركتين المستعرضة والطولية', en: 'Surface waves combine both transverse and longitudinal motions' } },
+                { q: { ar: 'مما تتكون الموجة المستعرضة؟', en: 'What does a transverse wave consist of?' }, options: [ { ar: 'قمم (Crests) وقيعان (Troughs)', en: 'Crests and Troughs' }, { ar: 'تضاغطات وتخلخلات', en: 'Compressions and Rarefactions' }, { ar: 'عقد وبطون', en: 'Nodes and Antinodes' }, { ar: 'أمواج ودوامات', en: 'Waves and Vortices' } ], correct: 0, answer: { ar: 'الموجة المستعرضة تتكون من قمم وقيعان', en: 'A transverse wave consists of crests and troughs' } },
+                { q: { ar: 'مما تتكون الموجة الطولية؟', en: 'What does a longitudinal wave consist of?' }, options: [ { ar: 'تضاغطات (Compressions) وتخلخلات (Rarefactions)', en: 'Compressions and Rarefactions' }, { ar: 'قمم وقيعان', en: 'Crests and Troughs' }, { ar: 'عقد وبطون', en: 'Nodes and Antinodes' }, { ar: 'أمواج ودوامات', en: 'Waves and Vortices' } ], correct: 0, answer: { ar: 'الموجة الطولية تتكون من تضاغطات وتخلخلات', en: 'A longitudinal wave consists of compressions and rarefactions' } },
+                { q: { ar: 'أي من الأمثلة التالية يمثل موجة مستعرضة؟', en: 'Which of the following is an example of a transverse wave?' }, options: [ { ar: 'الموجات في حبل', en: 'Waves in a rope' }, { ar: 'موجات الصوت', en: 'Sound waves' }, { ar: 'الموجات الزلزالية الأولية', en: 'Primary seismic waves' }, { ar: 'الموجات فوق الصوتية', en: 'Ultrasonic waves' } ], correct: 0, answer: { ar: 'الموجات في حبل هي مثال على الموجات المستعرضة', en: 'Waves in a rope are an example of transverse waves' } },
+                { q: { ar: 'أي من الأمثلة التالية يمثل موجة طولية؟', en: 'Which of the following is an example of a longitudinal wave?' }, options: [ { ar: 'موجات الصوت', en: 'Sound waves' }, { ar: 'الموجات في حبل', en: 'Waves in a rope' }, { ar: 'موجات الضوء', en: 'Light waves' }, { ar: 'موجات الراديو', en: 'Radio waves' } ], correct: 0, answer: { ar: 'موجات الصوت هي مثال على الموجات الطولية', en: 'Sound waves are an example of longitudinal waves' } },
+                { q: { ar: 'ما العلاقة بين اتجاه اهتزاز الجزيئات واتجاه انتشار الموجة في الموجات المستعرضة؟', en: 'What is the relationship between particle vibration direction and wave propagation direction in transverse waves?' }, options: [ { ar: 'عمودية (Perpendicular)', en: 'Perpendicular' }, { ar: 'موازية (Parallel)', en: 'Parallel' }, { ar: 'متطابقة (Identical)', en: 'Identical' }, { ar: 'معاكسة (Opposite)', en: 'Opposite' } ], correct: 0, answer: { ar: 'في الموجات المستعرضة، الاهتزاز عمودي على اتجاه الانتشار', en: 'In transverse waves, vibration is perpendicular to the direction of propagation' } },
+                { q: { ar: 'ما العلاقة بين اتجاه اهتزاز الجزيئات واتجاه انتشار الموجة في الموجات الطولية؟', en: 'What is the relationship between particle vibration direction and wave propagation direction in longitudinal waves?' }, options: [ { ar: 'موازية (Parallel)', en: 'Parallel' }, { ar: 'عمودية (Perpendicular)', en: 'Perpendicular' }, { ar: 'متطابقة (Identical)', en: 'Identical' }, { ar: 'معاكسة (Opposite)', en: 'Opposite' } ], correct: 0, answer: { ar: 'في الموجات الطولية، الاهتزاز موازٍ لاتجاه الانتشار', en: 'In longitudinal waves, vibration is parallel to the direction of propagation' } }
+            ]
+        },
+        {
+            id: 'sec2',
+            title: { ar: '🔹 الجزء الثاني: خصائص الموجات', en: '🔹 Part 2: Wave Properties' },
+            questions: [
+                { q: { ar: 'ما تعريف الطول الموجي (Wavelength)؟', en: 'What is the definition of wavelength?' }, options: [ { ar: 'المسافة بين أي نقطتين متتاليتين ومتطابقتين في الطور', en: 'The distance between any two consecutive points in phase' }, { ar: 'أقصى إزاحة للجسم عن موضع الاتزان', en: 'Maximum displacement from equilibrium' }, { ar: 'الزمن اللازم لإكمال دورة كاملة', en: 'Time required to complete one full cycle' }, { ar: 'عدد الموجات في الثانية الواحدة', en: 'Number of waves per second' } ], correct: 0, answer: { ar: 'الطول الموجي هو المسافة بين أي نقطتين متتاليتين ومتطابقتين في الطور', en: 'Wavelength is the distance between any two consecutive points in phase' } },
+                { q: { ar: 'ما تعريف السعة (Amplitude)؟', en: 'What is the definition of amplitude?' }, options: [ { ar: 'أقصى إزاحة للجسم عن موضع الاتزان', en: 'Maximum displacement from equilibrium' }, { ar: 'المسافة بين قمتين متتاليتين', en: 'Distance between two consecutive crests' }, { ar: 'الزمن اللازم لإكمال دورة كاملة', en: 'Time required to complete one full cycle' }, { ar: 'عدد الموجات في الثانية الواحدة', en: 'Number of waves per second' } ], correct: 0, answer: { ar: 'السعة هي أقصى إزاحة للجسم عن موضع الاتزان', en: 'Amplitude is the maximum displacement from equilibrium' } },
+                { q: { ar: 'ما العلاقة بين السعة وطاقة الموجة؟', en: 'What is the relationship between amplitude and wave energy?' }, options: [ { ar: 'ترتبط بشكل مباشر (كلما زادت السعة، زادت الطاقة)', en: 'Directly related (higher amplitude means higher energy)' }, { ar: 'ترتبط بشكل عكسي', en: 'Inversely related' }, { ar: 'لا توجد علاقة', en: 'No relationship' }, { ar: 'السعة لا تؤثر على الطاقة', en: 'Amplitude does not affect energy' } ], correct: 0, answer: { ar: 'السعة ترتبط بشكل مباشر بطاقة الموجة', en: 'Amplitude is directly related to wave energy' } },
+                { q: { ar: 'ما تعريف الطور (Phase)؟', en: 'What is the definition of phase?' }, options: [ { ar: 'يصف حالة الجسيم المهتز', en: 'Describes the state of the vibrating particle' }, { ar: 'المسافة بين قمتين', en: 'Distance between two crests' }, { ar: 'الزمن اللازم لإكمال دورة', en: 'Time required to complete one cycle' }, { ar: 'عدد الموجات في الثانية', en: 'Number of waves per second' } ], correct: 0, answer: { ar: 'الطور يصف حالة الجسيم المهتز', en: 'Phase describes the state of the vibrating particle' } },
+                { q: { ar: 'متى يكون جسيمان في نفس الطور (In Phase)؟', en: 'When are two particles in phase?' }, options: [ { ar: 'عندما يكون فرق الزاوية بينهما 0° أو 360°', en: 'When the angle difference is 0° or 360°' }, { ar: 'عندما يكون فرق الزاوية 180°', en: 'When the angle difference is 180°' }, { ar: 'عندما يكون فرق الزاوية 90°', en: 'When the angle difference is 90°' }, { ar: 'عندما يكون فرق الزاوية 270°', en: 'When the angle difference is 270°' } ], correct: 0, answer: { ar: 'الجسيمان يكونان في نفس الطور عندما يكون فرق الزاوية 0° أو 360°', en: 'Two particles are in phase when the angle difference is 0° or 360°' } },
+                { q: { ar: 'متى يكون جسيمان في طورين متضادين (Opposite Phase)؟', en: 'When are two particles in opposite phase?' }, options: [ { ar: 'عندما يكون فرق الزاوية بينهما 180°', en: 'When the angle difference is 180°' }, { ar: 'عندما يكون فرق الزاوية 0°', en: 'When the angle difference is 0°' }, { ar: 'عندما يكون فرق الزاوية 360°', en: 'When the angle difference is 360°' }, { ar: 'عندما يكون فرق الزاوية 90°', en: 'When the angle difference is 90°' } ], correct: 0, answer: { ar: 'الجسيمان يكونان في طورين متضادين عندما يكون فرق الزاوية 180°', en: 'Two particles are in opposite phase when the angle difference is 180°' } },
+                { q: { ar: 'ما رمز الطول الموجي؟', en: 'What is the symbol for wavelength?' }, options: [ { ar: 'λ (لامدا)', en: 'λ (Lambda)' }, { ar: 'f', en: 'f' }, { ar: 'T', en: 'T' }, { ar: 'v', en: 'v' } ], correct: 0, answer: { ar: 'رمز الطول الموجي هو λ (لامدا)', en: 'The symbol for wavelength is λ (Lambda)' } },
+                { q: { ar: 'ما وحدة قياس الطول الموجي في النظام الدولي؟', en: 'What is the SI unit of wavelength?' }, options: [ { ar: 'المتر (m)', en: 'Meter (m)' }, { ar: 'الثانية (s)', en: 'Second (s)' }, { ar: 'الهرتز (Hz)', en: 'Hertz (Hz)' }, { ar: 'متر/ثانية (m/s)', en: 'Meter/second (m/s)' } ], correct: 0, answer: { ar: 'وحدة قياس الطول الموجي هي المتر (m)', en: 'The SI unit of wavelength is the meter (m)' } },
+                { q: { ar: 'ما وحدة قياس السعة في النظام الدولي؟', en: 'What is the SI unit of amplitude?' }, options: [ { ar: 'المتر (m)', en: 'Meter (m)' }, { ar: 'الثانية (s)', en: 'Second (s)' }, { ar: 'الهرتز (Hz)', en: 'Hertz (Hz)' }, { ar: 'متر/ثانية (m/s)', en: 'Meter/second (m/s)' } ], correct: 0, answer: { ar: 'وحدة قياس السعة هي المتر (m)', en: 'The SI unit of amplitude is the meter (m)' } },
+                { q: { ar: 'إذا كانت المسافة بين قمتين متتاليتين 2 متر، فما الطول الموجي؟', en: 'If the distance between two consecutive crests is 2 meters, what is the wavelength?' }, options: [ { ar: '2 متر', en: '2 meters' }, { ar: '1 متر', en: '1 meter' }, { ar: '4 متر', en: '4 meters' }, { ar: '0.5 متر', en: '0.5 meters' } ], correct: 0, answer: { ar: 'الطول الموجي هو المسافة بين قمتين متتاليتين = 2 متر', en: 'Wavelength is the distance between two consecutive crests = 2 meters' } }
+            ]
+        },
+        {
+            id: 'sec3',
+            title: { ar: '🔹 الجزء الثالث: الدورة والتردد', en: '🔹 Part 3: Period & Frequency' },
+            questions: [
+                { q: { ar: 'ما تعريف الدورة (Period)؟', en: 'What is the definition of period?' }, options: [ { ar: 'الزمن اللازم لإكمال موجة (أو دورة) كاملة', en: 'Time required to complete one full wave (or cycle)' }, { ar: 'عدد الموجات في الثانية الواحدة', en: 'Number of waves per second' }, { ar: 'المسافة بين قمتين متتاليتين', en: 'Distance between two consecutive crests' }, { ar: 'أقصى إزاحة عن موضع الاتزان', en: 'Maximum displacement from equilibrium' } ], correct: 0, answer: { ar: 'الدورة هي الزمن اللازم لإكمال موجة كاملة', en: 'Period is the time required to complete one full wave' } },
+                { q: { ar: 'ما تعريف التردد (Frequency)؟', en: 'What is the definition of frequency?' }, options: [ { ar: 'عدد الموجات الكاملة التي تمر بنقطة معينة في الثانية الواحدة', en: 'Number of complete waves passing a point per second' }, { ar: 'الزمن اللازم لإكمال دورة كاملة', en: 'Time required to complete one full cycle' }, { ar: 'المسافة بين قمتين متتاليتين', en: 'Distance between two consecutive crests' }, { ar: 'أقصى إزاحة عن موضع الاتزان', en: 'Maximum displacement from equilibrium' } ], correct: 0, answer: { ar: 'التردد هو عدد الموجات الكاملة التي تمر بنقطة معينة في الثانية الواحدة', en: 'Frequency is the number of complete waves passing a point per second' } },
+                { q: { ar: 'ما العلاقة بين التردد (f) والدورة (T)؟', en: 'What is the relationship between frequency (f) and period (T)?' }, options: [ { ar: 'f = 1/T (علاقة عكسية)', en: 'f = 1/T (inverse relationship)' }, { ar: 'f = T (علاقة طردية)', en: 'f = T (direct relationship)' }, { ar: 'f = T²', en: 'f = T²' }, { ar: 'f = 2T', en: 'f = 2T' } ], correct: 0, answer: { ar: 'العلاقة بين التردد والدورة عكسية: f = 1/T', en: 'The relationship between frequency and period is inverse: f = 1/T' } },
+                { q: { ar: 'ما وحدة قياس التردد في النظام الدولي؟', en: 'What is the SI unit of frequency?' }, options: [ { ar: 'الهرتز (Hz)', en: 'Hertz (Hz)' }, { ar: 'الثانية (s)', en: 'Second (s)' }, { ar: 'المتر (m)', en: 'Meter (m)' }, { ar: 'متر/ثانية (m/s)', en: 'Meter/second (m/s)' } ], correct: 0, answer: { ar: 'وحدة قياس التردد هي الهرتز (Hz)', en: 'The SI unit of frequency is the Hertz (Hz)' } },
+                { q: { ar: 'ما وحدة قياس الدورة في النظام الدولي؟', en: 'What is the SI unit of period?' }, options: [ { ar: 'الثانية (s)', en: 'Second (s)' }, { ar: 'الهرتز (Hz)', en: 'Hertz (Hz)' }, { ar: 'المتر (m)', en: 'Meter (m)' }, { ar: 'متر/ثانية (m/s)', en: 'Meter/second (m/s)' } ], correct: 0, answer: { ar: 'وحدة قياس الدورة هي الثانية (s)', en: 'The SI unit of period is the second (s)' } },
+                { q: { ar: 'إذا كانت الدورة T = 0.5 ثانية، فما التردد؟', en: 'If the period T = 0.5 seconds, what is the frequency?' }, options: [ { ar: '2 Hz', en: '2 Hz' }, { ar: '0.5 Hz', en: '0.5 Hz' }, { ar: '1 Hz', en: '1 Hz' }, { ar: '4 Hz', en: '4 Hz' } ], correct: 0, answer: { ar: 'f = 1/T = 1/0.5 = 2 Hz', en: 'f = 1/T = 1/0.5 = 2 Hz' } },
+                { q: { ar: 'إذا كان التردد f = 100 Hz، فما الدورة؟', en: 'If the frequency f = 100 Hz, what is the period?' }, options: [ { ar: '0.01 ثانية', en: '0.01 seconds' }, { ar: '100 ثانية', en: '100 seconds' }, { ar: '1 ثانية', en: '1 second' }, { ar: '0.1 ثانية', en: '0.1 seconds' } ], correct: 0, answer: { ar: 'T = 1/f = 1/100 = 0.01 ثانية', en: 'T = 1/f = 1/100 = 0.01 seconds' } },
+                { q: { ar: 'إذا مرت 20 موجة كاملة بنقطة معينة في 4 ثوانٍ، فما التردد؟', en: 'If 20 complete waves pass a point in 4 seconds, what is the frequency?' }, options: [ { ar: '5 Hz', en: '5 Hz' }, { ar: '20 Hz', en: '20 Hz' }, { ar: '4 Hz', en: '4 Hz' }, { ar: '80 Hz', en: '80 Hz' } ], correct: 0, answer: { ar: 'f = عدد الموجات / الزمن = 20/4 = 5 Hz', en: 'f = number of waves / time = 20/4 = 5 Hz' } },
+                { q: { ar: 'إذا كان التردد 50 Hz، فما الزمن اللازم لإكمال 100 دورة؟', en: 'If the frequency is 50 Hz, what is the time required to complete 100 cycles?' }, options: [ { ar: '2 ثانية', en: '2 seconds' }, { ar: '50 ثانية', en: '50 seconds' }, { ar: '100 ثانية', en: '100 seconds' }, { ar: '0.5 ثانية', en: '0.5 seconds' } ], correct: 0, answer: { ar: 'T = 1/f = 1/50 = 0.02 ثانية، الزمن = 100 × 0.02 = 2 ثانية', en: 'T = 1/f = 1/50 = 0.02 seconds, time = 100 × 0.02 = 2 seconds' } },
+                { q: { ar: 'ما العلاقة بين التردد وطول الموجة؟', en: 'What is the relationship between frequency and wavelength?' }, options: [ { ar: 'علاقة عكسية (كلما زاد التردد، قل الطول الموجي)', en: 'Inverse relationship (higher frequency means shorter wavelength)' }, { ar: 'علاقة طردية', en: 'Direct relationship' }, { ar: 'لا توجد علاقة', en: 'No relationship' }, { ar: 'علاقة تربيعية', en: 'Quadratic relationship' } ], correct: 0, answer: { ar: 'التردد والطول الموجي يرتبطان بعلاقة عكسية', en: 'Frequency and wavelength have an inverse relationship' } }
+            ]
+        },
+        {
+            id: 'sec4',
+            title: { ar: '🔹 الجزء الرابع: سرعة الموجة والقوانين', en: '🔹 Part 4: Wave Speed & Formulas' },
+            questions: [
+                { q: { ar: 'ما القانون الأساسي لسرعة الموجة؟', en: 'What is the basic formula for wave speed?' }, options: [ { ar: 'v = λ × f', en: 'v = λ × f' }, { ar: 'v = λ / f', en: 'v = λ / f' }, { ar: 'v = f / λ', en: 'v = f / λ' }, { ar: 'v = λ + f', en: 'v = λ + f' } ], correct: 0, answer: { ar: 'سرعة الموجة = الطول الموجي × التردد: v = λ × f', en: 'Wave speed = wavelength × frequency: v = λ × f' } },
+                { q: { ar: 'ما القانون الثاني لحساب سرعة الموجة؟', en: 'What is the second formula for calculating wave speed?' }, options: [ { ar: 'v = Δd / Δt', en: 'v = Δd / Δt' }, { ar: 'v = Δt / Δd', en: 'v = Δt / Δd' }, { ar: 'v = Δd × Δt', en: 'v = Δd × Δt' }, { ar: 'v = Δd + Δt', en: 'v = Δd + Δt' } ], correct: 0, answer: { ar: 'سرعة الموجة = المسافة / الزمن: v = Δd / Δt', en: 'Wave speed = distance / time: v = Δd / Δt' } },
+                { q: { ar: 'ما وحدة قياس سرعة الموجة في النظام الدولي؟', en: 'What is the SI unit of wave speed?' }, options: [ { ar: 'متر/ثانية (m/s)', en: 'Meter/second (m/s)' }, { ar: 'الهرتز (Hz)', en: 'Hertz (Hz)' }, { ar: 'المتر (m)', en: 'Meter (m)' }, { ar: 'الثانية (s)', en: 'Second (s)' } ], correct: 0, answer: { ar: 'وحدة قياس سرعة الموجة هي متر/ثانية (m/s)', en: 'The SI unit of wave speed is meter/second (m/s)' } },
+                { q: { ar: 'ما الذي تعتمد عليه سرعة الموجة؟', en: 'What does wave speed depend on?' }, options: [ { ar: 'خصائص الوسط', en: 'Properties of the medium' }, { ar: 'سعة الموجة فقط', en: 'Wave amplitude only' }, { ar: 'تردد الموجة فقط', en: 'Wave frequency only' }, { ar: 'طول الموجة فقط', en: 'Wavelength only' } ], correct: 0, answer: { ar: 'سرعة الموجة تعتمد على خصائص الوسط', en: 'Wave speed depends on the properties of the medium' } },
+                { q: { ar: 'إذا كان الطول الموجي 2 متر والتردد 100 Hz، فما سرعة الموجة؟', en: 'If the wavelength is 2 meters and frequency is 100 Hz, what is the wave speed?' }, options: [ { ar: '200 m/s', en: '200 m/s' }, { ar: '50 m/s', en: '50 m/s' }, { ar: '102 m/s', en: '102 m/s' }, { ar: '0.02 m/s', en: '0.02 m/s' } ], correct: 0, answer: { ar: 'v = λ × f = 2 × 100 = 200 m/s', en: 'v = λ × f = 2 × 100 = 200 m/s' } },
+                { q: { ar: 'إذا كانت سرعة الموجة 340 m/s والتردد 170 Hz، فما الطول الموجي؟', en: 'If the wave speed is 340 m/s and frequency is 170 Hz, what is the wavelength?' }, options: [ { ar: '2 متر', en: '2 meters' }, { ar: '0.5 متر', en: '0.5 meters' }, { ar: '510 متر', en: '510 meters' }, { ar: '170 متر', en: '170 meters' } ], correct: 0, answer: { ar: 'λ = v / f = 340 / 170 = 2 متر', en: 'λ = v / f = 340 / 170 = 2 meters' } },
+                { q: { ar: 'إذا كانت سرعة الموجة 500 m/s والطول الموجي 2.5 متر، فما التردد؟', en: 'If the wave speed is 500 m/s and wavelength is 2.5 meters, what is the frequency?' }, options: [ { ar: '200 Hz', en: '200 Hz' }, { ar: '1250 Hz', en: '1250 Hz' }, { ar: '2.5 Hz', en: '2.5 Hz' }, { ar: '500 Hz', en: '500 Hz' } ], correct: 0, answer: { ar: 'f = v / λ = 500 / 2.5 = 200 Hz', en: 'f = v / λ = 500 / 2.5 = 200 Hz' } },
+                { q: { ar: 'إذا قطعت موجة مسافة 100 متر في زمن 0.5 ثانية، فما سرعتها؟', en: 'If a wave travels 100 meters in 0.5 seconds, what is its speed?' }, options: [ { ar: '200 m/s', en: '200 m/s' }, { ar: '50 m/s', en: '50 m/s' }, { ar: '100 m/s', en: '100 m/s' }, { ar: '0.005 m/s', en: '0.005 m/s' } ], correct: 0, answer: { ar: 'v = Δd / Δt = 100 / 0.5 = 200 m/s', en: 'v = Δd / Δt = 100 / 0.5 = 200 m/s' } },
+                { q: { ar: 'ما القانون الذي يربط بين سرعة الموجة والدورة؟', en: 'What formula relates wave speed to period?' }, options: [ { ar: 'v = λ / T', en: 'v = λ / T' }, { ar: 'v = λ × T', en: 'v = λ × T' }, { ar: 'v = T / λ', en: 'v = T / λ' }, { ar: 'v = T + λ', en: 'v = T + λ' } ], correct: 0, answer: { ar: 'بما أن f = 1/T، فإن v = λ × f = λ / T', en: 'Since f = 1/T, then v = λ × f = λ / T' } },
+                { q: { ar: 'إذا زادت سرعة الموجة مع ثبات التردد، ماذا يحدث للطول الموجي؟', en: 'If wave speed increases while frequency remains constant, what happens to wavelength?' }, options: [ { ar: 'يزداد الطول الموجي', en: 'Wavelength increases' }, { ar: 'يقل الطول الموجي', en: 'Wavelength decreases' }, { ar: 'يبقى الطول الموجي ثابتاً', en: 'Wavelength remains constant' }, { ar: 'يصبح الطول الموجي صفراً', en: 'Wavelength becomes zero' } ], correct: 0, answer: { ar: 'من القانون v = λ × f، إذا زادت v وثبت f، فإن λ يزداد', en: 'From v = λ × f, if v increases and f is constant, then λ increases' } }
+            ]
+        },
+        {
+            id: 'sec5',
+            title: { ar: '🔹 الجزء الخامس: مسائل وتطبيقات حسابية', en: '🔹 Part 5: Calculation Problems & Applications' },
+            questions: [
+                { q: { ar: 'موجة بتردد 192 Hz قطعت مسافة 91.4 m في زمن 0.271 s. ما سرعة الموجة؟', en: 'A wave with frequency 192 Hz traveled 91.4 m in 0.271 s. What is the wave speed?' }, options: [ { ar: '337 m/s', en: '337 m/s' }, { ar: '192 m/s', en: '192 m/s' }, { ar: '91.4 m/s', en: '91.4 m/s' }, { ar: '0.271 m/s', en: '0.271 m/s' } ], correct: 0, answer: { ar: 'v = Δd / Δt = 91.4 / 0.271 = 337 m/s', en: 'v = Δd / Δt = 91.4 / 0.271 = 337 m/s' } },
+                { q: { ar: 'في نفس المثال السابق، ما الطول الموجي؟', en: 'In the same previous example, what is the wavelength?' }, options: [ { ar: '1.76 m', en: '1.76 m' }, { ar: '337 m', en: '337 m' }, { ar: '192 m', en: '192 m' }, { ar: '0.271 m', en: '0.271 m' } ], correct: 0, answer: { ar: 'λ = v / f = 337 / 192 = 1.76 m', en: 'λ = v / f = 337 / 192 = 1.76 m' } },
+                { q: { ar: 'إذا كان التردد 442 Hz والسرعة 337 m/s، فما الطول الموجي؟', en: 'If the frequency is 442 Hz and speed is 337 m/s, what is the wavelength?' }, options: [ { ar: '0.762 m', en: '0.762 m' }, { ar: '1.76 m', en: '1.76 m' }, { ar: '442 m', en: '442 m' }, { ar: '337 m', en: '337 m' } ], correct: 0, answer: { ar: 'λ = v / f = 337 / 442 = 0.762 m', en: 'λ = v / f = 337 / 442 = 0.762 m' } },
+                { q: { ar: 'في نفس المثال السابق، ما الدورة؟', en: 'In the same previous example, what is the period?' }, options: [ { ar: '0.00226 s', en: '0.00226 s' }, { ar: '442 s', en: '442 s' }, { ar: '337 s', en: '337 s' }, { ar: '0.762 s', en: '0.762 s' } ], correct: 0, answer: { ar: 'T = 1/f = 1/442 = 0.00226 s', en: 'T = 1/f = 1/442 = 0.00226 s' } },
+                { q: { ar: 'موجة صوتية سرعتها 343 m/s وترددها 500 Hz. ما الطول الموجي؟', en: 'A sound wave has speed 343 m/s and frequency 500 Hz. What is the wavelength?' }, options: [ { ar: '0.686 m', en: '0.686 m' }, { ar: '171500 m', en: '171500 m' }, { ar: '1.46 m', en: '1.46 m' }, { ar: '500 m', en: '500 m' } ], correct: 0, answer: { ar: 'λ = v / f = 343 / 500 = 0.686 m', en: 'λ = v / f = 343 / 500 = 0.686 m' } },
+                { q: { ar: 'إذا كان الطول الموجي 0.5 متر والتردد 800 Hz، فما سرعة الموجة؟', en: 'If the wavelength is 0.5 meters and frequency is 800 Hz, what is the wave speed?' }, options: [ { ar: '400 m/s', en: '400 m/s' }, { ar: '1600 m/s', en: '1600 m/s' }, { ar: '0.000625 m/s', en: '0.000625 m/s' }, { ar: '800 m/s', en: '800 m/s' } ], correct: 0, answer: { ar: 'v = λ × f = 0.5 × 800 = 400 m/s', en: 'v = λ × f = 0.5 × 800 = 400 m/s' } },
+                { q: { ar: 'موجة قطعت مسافة 1500 متر في 5 ثوانٍ. ما سرعتها؟', en: 'A wave traveled 1500 meters in 5 seconds. What is its speed?' }, options: [ { ar: '300 m/s', en: '300 m/s' }, { ar: '7500 m/s', en: '7500 m/s' }, { ar: '0.0033 m/s', en: '0.0033 m/s' }, { ar: '1500 m/s', en: '1500 m/s' } ], correct: 0, answer: { ar: 'v = Δd / Δt = 1500 / 5 = 300 m/s', en: 'v = Δd / Δt = 1500 / 5 = 300 m/s' } },
+                { q: { ar: 'إذا كانت سرعة الموجة 600 m/s والدورة 0.02 ثانية، فما التردد؟', en: 'If the wave speed is 600 m/s and period is 0.02 seconds, what is the frequency?' }, options: [ { ar: '50 Hz', en: '50 Hz' }, { ar: '12 Hz', en: '12 Hz' }, { ar: '0.02 Hz', en: '0.02 Hz' }, { ar: '600 Hz', en: '600 Hz' } ], correct: 0, answer: { ar: 'f = 1/T = 1/0.02 = 50 Hz', en: 'f = 1/T = 1/0.02 = 50 Hz' } },
+                { q: { ar: 'في نفس المثال السابق، ما الطول الموجي؟', en: 'In the same previous example, what is the wavelength?' }, options: [ { ar: '12 m', en: '12 m' }, { ar: '0.033 m', en: '0.033 m' }, { ar: '600 m', en: '600 m' }, { ar: '50 m', en: '50 m' } ], correct: 0, answer: { ar: 'λ = v / f = 600 / 50 = 12 m', en: 'λ = v / f = 600 / 50 = 12 m' } },
+                { q: { ar: 'موجة مستعرضة سعتها 0.1 متر وترددها 250 Hz. إذا كانت سرعتها 500 m/s، فما الطول الموجي؟', en: 'A transverse wave has amplitude 0.1 m and frequency 250 Hz. If its speed is 500 m/s, what is the wavelength?' }, options: [ { ar: '2 m', en: '2 m' }, { ar: '0.0004 m', en: '0.0004 m' }, { ar: '250 m', en: '250 m' }, { ar: '500 m', en: '500 m' } ], correct: 0, answer: { ar: 'λ = v / f = 500 / 250 = 2 m (السعة لا تؤثر على الطول الموجي)', en: 'λ = v / f = 500 / 250 = 2 m (amplitude does not affect wavelength)' } }
+            ]
+        }
+    ]
+};
+
+function shuffleArray(array) { const arr = [...array]; for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+let examData, correctAnswersMap = {}, currentLang = 'ar', timeRemaining = 3600, timerInterval;
+
+function prepareShuffledExam() { examData = JSON.parse(JSON.stringify(originalExamData)); correctAnswersMap = {}; let globalIdx = 0; examData.sections.forEach((section) => { section.questions = shuffleArray(section.questions); section.questions.forEach((q) => { const optionsWithCorrect = q.options.map((opt, idx) => ({ option: opt, isCorrect: idx === q.correct })); const shuffledOptions = shuffleArray(optionsWithCorrect); q.options = shuffledOptions.map(o => o.option); q.correct = shuffledOptions.findIndex(o => o.isCorrect); correctAnswersMap[globalIdx] = String.fromCharCode(97 + q.correct); globalIdx++; }); }); }
+
+function reshuffleExam() { prepareShuffledExam(); renderExam(); document.querySelectorAll('input[type="radio"]:checked').forEach(r => r.checked = false); document.getElementById('results-panel').classList.add('hidden'); document.querySelectorAll('.correct, .incorrect').forEach(el => el.classList.remove('correct', 'incorrect')); alert(currentLang === 'ar' ? '🔀 تم إعادة خلط الأسئلة والخيارات بنجاح!' : '🔀 Questions and options have been reshuffled successfully!'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+function setLanguage(lang) { currentLang = lang; document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; document.getElementById('btn-ar').classList.toggle('active', lang === 'ar'); document.getElementById('btn-en').classList.toggle('active', lang === 'en'); document.body.classList.toggle('en-mode', lang === 'en'); document.querySelectorAll('[data-ar][data-en]').forEach(el => { el.textContent = el.getAttribute(`data-${lang}`); }); renderExam(); }
+
+function renderExam() { const container = document.getElementById('exam-content'); const labels = { ar: { option: ['أ', 'ب', 'ج', 'د'], answer: '✅ الإجابة:' }, en: { option: ['A', 'B', 'C', 'D'], answer: '✅ Answer:' } }; const lbl = labels[currentLang]; const isRTL = currentLang === 'ar'; let html = ''; let globalIdx = 0; examData.sections.forEach((section) => { html += `<section class="bg-white p-6 rounded-xl shadow-lg"><h2 class="text-xl font-bold mb-4 text-purple-700">${section.title[currentLang]}</h2><ol class="space-y-4 text-sm">`; section.questions.forEach((q) => { const borderSide = isRTL ? 'border-r-4 pr-4' : 'border-l-4 pl-4'; html += `<li class="${borderSide} border-purple-500 py-2" id="q-${globalIdx}"><strong>${globalIdx + 1}.</strong> ${q.q[currentLang]}<br>`; q.options.forEach((opt, oIdx) => { const radioSide = isRTL ? 'mr-4 ml-2' : 'ml-4 mr-2'; html += `<label class="cursor-pointer block mt-1 ${isRTL ? 'mr-4' : 'ml-4'}"><input type="radio" name="q${globalIdx}" value="${String.fromCharCode(97 + oIdx)}" class="${radioSide}">${lbl.option[oIdx]}) ${opt[currentLang]}</label>`; }); html += `<div class="answer-box text-green-700 mt-2 font-medium hidden">${lbl.answer} ${lbl.option[q.correct]}) ${q.options[q.correct][currentLang]} — ${q.answer[currentLang]}</div></li>`; globalIdx++; }); html += `</ol></section>`; }); container.innerHTML = html; }
+
+function startTimer() { timerInterval = setInterval(() => { timeRemaining--; const minutes = Math.floor(timeRemaining / 60); const seconds = timeRemaining % 60; const timerEl = document.getElementById('timer'); timerEl.textContent = `${minutes.toString().padStart(2,'0')}:${seconds.toString().padStart(2,'0')}`; if (timeRemaining <= 300) timerEl.classList.add('timer-warning'); if (timeRemaining <= 0) { clearInterval(timerInterval); alert(currentLang === 'ar' ? "انتهى الوقت! سيتم تسليم الامتحان تلقائياً." : "Time's up! Exam will be submitted automatically."); gradeExam(); } }, 1000); }
+
+function toggleAnswers() { document.querySelectorAll('.answer-box').forEach(el => el.classList.toggle('hidden')); }
+
+function gradeExam() { clearInterval(timerInterval); let correctCount = 0; let secScores = [0, 0, 0, 0, 0]; for (let i = 0; i < 50; i++) { const selected = document.querySelector(`input[name="q${i}"]:checked`); const li = document.getElementById(`q-${i}`); if (li) { const isCorrect = selected && selected.value === correctAnswersMap[i]; if (isCorrect) { correctCount++; li.classList.add('correct'); li.classList.remove('incorrect'); secScores[Math.floor(i / 10)]++; } else { li.classList.add('incorrect'); li.classList.remove('correct'); } } } const score = correctCount; const successRate = Math.round((score / 50) * 100); document.getElementById('res-total').textContent = `${score} / 50`; document.getElementById('res-name').textContent = document.getElementById('studentName').value || (currentLang === 'ar' ? 'طالب' : 'Student'); document.getElementById('res-date').textContent = document.getElementById('examDate').value || new Date().toLocaleDateString(currentLang === 'ar' ? 'ar-AE' : 'en-US'); for (let i = 0; i < 5; i++) { document.getElementById(`sec${i + 1}-score`).textContent = `${secScores[i]}/10`; } const badge = document.getElementById('success-badge'); const percent = document.getElementById('success-percent'); percent.textContent = `${successRate}%`; if (currentLang === 'ar') { if (successRate >= 90) { badge.textContent = 'ممتاز'; badge.className = 'success-badge grade-excellent'; } else if (successRate >= 75) { badge.textContent = 'جيد جداً'; badge.className = 'success-badge grade-good'; } else if (successRate >= 50) { badge.textContent = 'جيد'; badge.className = 'success-badge grade-pass'; } else { badge.textContent = 'يحتاج تحسين'; badge.className = 'success-badge grade-fail'; } } else { if (successRate >= 90) { badge.textContent = 'Excellent'; badge.className = 'success-badge grade-excellent'; } else if (successRate >= 75) { badge.textContent = 'Very Good'; badge.className = 'success-badge grade-good'; } else if (successRate >= 50) { badge.textContent = 'Good'; badge.className = 'success-badge grade-pass'; } else { badge.textContent = 'Needs Improvement'; badge.className = 'success-badge grade-fail'; } } document.getElementById('results-panel').classList.remove('hidden'); document.getElementById('results-panel').scrollIntoView({ behavior: 'smooth' }); document.getElementById('sendEmailBtn').classList.remove('hidden'); }
+
+function sendResultsToEmail() { const name = document.getElementById('studentName').value.trim(); if (!name) { alert(currentLang === 'ar' ? '⚠️ يرجى إدخال اسم الطالب أولاً.' : '⚠️ Please enter student name first.'); return; } const btn = document.getElementById('sendEmailBtn'); const status = document.getElementById('emailStatus'); btn.disabled = true; btn.textContent = currentLang === 'ar' ? '⏳ جاري الإرسال...' : '📤 Sending...'; const studentClass = document.getElementById('studentClass').value || 'N/A'; const date = document.getElementById('examDate').value || new Date().toLocaleDateString(); const score = document.getElementById('res-total').textContent; const successRate = document.getElementById('success-percent').textContent; const badge = document.getElementById('success-badge').textContent; const templateParams = { to_email: TARGET_EMAIL, student_name: name, student_class: studentClass, exam_date: date, total_score: score, success_rate: successRate, grade: badge }; emailjs.send(SERVICE_ID, TEMPLATE_ID, templateParams).then(() => { status.textContent = currentLang === 'ar' ? '✅ تم إرسال النتائج بنجاح!' : '✅ Results sent successfully!'; status.style.color = '#059669'; btn.textContent = currentLang === 'ar' ? '✓ تم الإرسال' : '✓ Sent'; }).catch(err => { status.textContent = currentLang === 'ar' ? '❌ فشل الإرسال' : '❌ Failed to send'; status.style.color = '#dc2626'; btn.disabled = false; btn.textContent = currentLang === 'ar' ? '📧 إعادة المحاولة' : '📧 Retry'; console.error('EmailJS Error:', err); }); }
+
+window.addEventListener('DOMContentLoaded', () => { document.getElementById('examDate').valueAsDate = new Date(); prepareShuffledExam(); renderExam(); startTimer(); });
+</script>
+</body>
+</html>
